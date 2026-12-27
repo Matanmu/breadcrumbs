@@ -1,6 +1,6 @@
 # Session
 
-**Updated:** 2026-04-28 17:42
+**Updated:** 2026-04-28 17:42 · feat/stripe-webhooks @ 3f9c2ab
 
 ## Focus
 Adding Stripe webhook handling for subscription lifecycle events (created, updated, canceled).

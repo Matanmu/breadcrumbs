@@ -1,0 +1,9 @@
+{
+  "name": "breadcrumbs",
+  "description": "Pick up where you left off: one small SESSION.md, checked against git.",
+  "author": { "name": "Matan", "url": "https://github.com/matanmu" },
+  "homepage": "https://github.com/matanmu/breadcrumbs",
+  "repository": "https://github.com/matanmu/breadcrumbs",
+  "license": "MIT",
+  "keywords": ["session", "continuity", "handoff", "context", "resume"]
+}

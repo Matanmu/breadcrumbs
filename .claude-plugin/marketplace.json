@@ -1,0 +1,12 @@
+{
+  "name": "breadcrumbs",
+  "description": "Session continuity for coding agents",
+  "owner": { "name": "Matan" },
+  "plugins": [
+    {
+      "name": "breadcrumbs",
+      "source": "./",
+      "description": "Pick up where you left off: one small SESSION.md, checked against git."
+    }
+  ]
+}

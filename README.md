@@ -1,72 +1,84 @@
 # breadcrumbs
 
-A Claude Code skill that solves session continuity.
+A skill that lets your coding agent pick up where you left off.
 
-After `/clear` or a new session, Claude knows what you were doing — without you
-re-explaining every time.
+One small file, `.claude/SESSION.md`, checked against git every time it's read.
+Works in Claude Code, Codex, Cursor and other agents that support
+[Agent Skills](https://agentskills.io).
 
 ---
 
 ## The problem
 
-Claude Code sessions are stateless. Every `/clear` or new terminal means
-starting from scratch: re-explaining the project, what you were working on,
-where you left off. For active projects, this adds up to minutes of overhead
-every day.
+Agents remember more than they used to. Claude Code has auto memory and
+`--continue`, and most agents load `AGENTS.md` or `CLAUDE.md`. But after
+`/clear`, on a new day, or when you switch from one agent to another, there is
+still no short answer to "what was I in the middle of?". And saved notes go
+stale: you commit, switch branches, and the note still describes yesterday.
 
 ## The fix
 
-Two files, ~700 tokens total, loaded automatically:
+- **`.claude/SESSION.md`**: work in progress. Current focus, where you
+  stopped, next step, and the commit it was saved at.
+- **`AGENTS.md`** or **`CLAUDE.md`**: how the project is now. Breadcrumbs uses
+  the one you have.
 
-- **`CLAUDE.md`** at project root — static context (stack, architecture,
-  conventions). Claude Code auto-loads this every session.
-- **`.claude/SESSION.md`** — dynamic state (current focus, where you stopped,
-  next step). Breadcrumbs reads this when you return.
-
-Say "where were we" or "let's continue" and you get:
+Say "where were we" and you get:
 
 ```
 📍 Last: Adding Stripe webhook handling for subscription lifecycle events
 ⏸️  Stopped at: src/webhooks/stripe.ts:84 — handleSubscriptionCanceled, proration decision pending
-➡️  Next: Check Stripe docs on proration, then write tests for all three handlers
+➡️  Next: Check Stripe docs on proration, then finish the handler
+⚠️  2 commits since this was saved, webhook tests are already in
 ```
 
-Three lines. No preamble. You're back in context immediately.
+The last line appears only when the repo has moved on since the save, or the
+file is over 30 days old.
 
 ---
 
 ## Install
 
-Clone directly into your Claude Code skills directory:
+Pick one way. Installing it twice loads it twice.
+
+### Claude Code
+
+```
+/plugin install breadcrumbs --marketplace matanmu/breadcrumbs
+```
+
+This needs Claude Code 2.1.275 or later. It includes two small hooks, which run
+[`scripts/state.sh`](scripts/state.sh), a read-only shell script with no
+network access:
+
+- **Session start, `/clear` and compaction**: loads SESSION.md and what
+  changed in git since. Prints nothing in projects without a SESSION.md.
+- **After `git commit`**: reminds the agent to update SESSION.md.
+
+### Codex, Cursor and other agents
+
+```bash
+npx skills add matanmu/breadcrumbs
+```
+
+The hooks run only in Claude Code. Elsewhere you get the skill alone, so say "where were we" to load the state.
+In Codex you can also call it by name with `$breadcrumbs`.
+
+### With git
 
 ```bash
 git clone https://github.com/matanmu/breadcrumbs.git ~/.claude/skills/breadcrumbs
 ```
 
-Verify:
+Claude Code loads the hooks from here too. Start a new session after
+installing.
 
-```bash
-ls ~/.claude/skills/breadcrumbs/SKILL.md
-```
+### Upgrading from v0.1
 
-**Hot-reload note:**
-- If `~/.claude/skills/` already existed, the skill is active immediately —
-  no restart needed.
-- If `~/.claude/skills/` did **not** exist before this install, restart
-  Claude Code once to start watching the directory.
-
-Update later:
-
-```bash
-cd ~/.claude/skills/breadcrumbs && git pull
-```
-
-**No git?** Download the ZIP from GitHub, then:
-
-```bash
-unzip breadcrumbs-main.zip
-mv breadcrumbs-main ~/.claude/skills/breadcrumbs
-```
+`git pull` in `~/.claude/skills/breadcrumbs`. This adds the two hooks above,
+which v0.1 didn't have. To keep only the skill, run
+`claude plugin disable breadcrumbs@skills-dir`. Your existing SESSION.md files
+work as they are and get the new `Updated` line on the next save.
 
 ---
 
@@ -74,13 +86,13 @@ mv breadcrumbs-main ~/.claude/skills/breadcrumbs
 
 ### First time on a project
 
-Just say "let's continue" or "where were we" in any Claude Code session.
+Just say "let's continue" or "where were we" in any session.
 
 If the project doesn't have breadcrumbs set up yet, the skill will offer to
 scan and draft the files for you:
 
 > "This project doesn't have breadcrumbs set up. Want me to scan it and draft
-> CLAUDE.md + SESSION.md? (yes/no)"
+> AGENTS.md + SESSION.md? (yes/no)"
 
 Say yes, answer 1-2 questions, approve the draft. Done.
 
@@ -112,7 +124,7 @@ Works in any language. Say "המשך" or "איפה היינו" — it understand
 .claude/SESSION.md
 ```
 
-`CLAUDE.md` **should** be committed — it's shared project knowledge.
+`AGENTS.md` / `CLAUDE.md` **should** be committed: it's shared project knowledge.
 
 ---
 
@@ -121,7 +133,7 @@ Works in any language. Say "המשך" or "איפה היינו" — it understand
 **Day 1, morning** — new project, first session:
 - Say "let's continue"
 - Skill offers bootstrap, you approve
-- `CLAUDE.md` and `.claude/SESSION.md` created
+- `AGENTS.md` and `.claude/SESSION.md` created
 
 **Day 1, evening** — wrapping up:
 - Say "done for today"
@@ -142,8 +154,9 @@ Works in any language. Say "המשך" or "איפה היינו" — it understand
 
 ## Philosophy
 
-**Minimal.** Two files, ~700 tokens total overhead per session. If something
-is obvious from `package.json` or the file tree, it doesn't go in CLAUDE.md.
+**Minimal.** Two files, roughly 1,000 tokens per session including the skill's
+description and the git check. If something
+is obvious from `package.json` or the file tree, it doesn't go in AGENTS.md.
 
 **Opinionated.** No configuration. The format is fixed. The token budget is
 fixed. Users who want something different — fork it.
@@ -155,6 +168,8 @@ constraint, not a preference.
 ---
 
 ## Contributing
+
+Run `sh tests/state.test.sh` after changing the script.
 
 Bug reports and install issues: open an issue.
 
