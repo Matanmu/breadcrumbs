@@ -1,7 +1,11 @@
 # Bootstrap Instructions
 
 Loaded only when the user approves onboarding for a project with no
-breadcrumbs files. Follow these steps exactly.
+instructions file and no SESSION.md. Follow these steps exactly.
+
+The instructions file is `AGENTS.md`: Claude Code (2.1.277 and later), Codex,
+Cursor and most other agents read it. If the user works in an older Claude
+Code, or asks for it, write `CLAUDE.md` instead. Don't create both.
 
 ---
 
@@ -23,12 +27,12 @@ Do not read deep into source files yet. Surface-level scan only.
 
 > **Aggressive minimalism.** If a fact is obvious from `package.json`,
 > `README.md`, or the file tree (e.g., "this is a Node.js project",
-> "uses Express"), do NOT write it in CLAUDE.md. Write only what a developer
+> "uses Express"), do NOT write it in AGENTS.md. Write only what a developer
 > wouldn't learn in 30 seconds of looking at the project.
 > Target: 15-25 lines total. If a section has nothing worth saying,
 > omit the section entirely.
 
-Examples of what NOT to write in CLAUDE.md:
+Examples of what NOT to write in AGENTS.md:
 - "This is a Node.js project" (obvious from package.json)
 - "Uses React" (obvious from dependencies)
 - "Has a src/ directory" (obvious from file tree)
@@ -63,7 +67,7 @@ Present as:
 ```
 Here's what I'd write:
 
-**CLAUDE.md** (XX lines):
+**AGENTS.md** (XX lines):
 ---
 [content]
 ---
@@ -73,10 +77,16 @@ Here's what I'd write:
 [content]
 ---
 
+**.gitignore**: add `.claude/SESSION.md`
+
 Looks good, or want changes?
 ```
 
-For SESSION.md, use the current date/time for `Updated`. Set Focus based on
+Leave out the .gitignore line outside git, or if the file is already ignored
+(`git check-ignore -q .claude/SESSION.md`).
+
+For SESSION.md, fill `Updated` with the current time, branch and short commit
+hash. Set Focus based on
 the user's answer to the gap-filling question. Set `Stopped at` and `Next`
 based on recent git log if possible, otherwise leave a placeholder.
 
@@ -87,17 +97,16 @@ based on recent git log if possible, otherwise leave a placeholder.
 When the user approves (any affirmative: "yes", "looks good", "go", "write
 it", etc.):
 
-1. Write `CLAUDE.md` at project root.
-2. Create `.claude/` directory if it doesn't exist.
-3. Write `.claude/SESSION.md`.
-4. Say one line: "Breadcrumbs set up. SESSION.md is gitignored — add
-   `.claude/SESSION.md` to your `.gitignore` if you haven't already."
+1. Write `AGENTS.md` at the project root.
+2. Write `.claude/SESSION.md`, creating `.claude/` if needed.
+3. Add the `.gitignore` line if it was in the draft.
+4. Say one line: "Breadcrumbs set up."
 
 Do not write anything else. Do not explain the files. Trust the user to read.
 
 ---
 
-## CLAUDE.md template (fill in, delete empty sections)
+## AGENTS.md template (fill in, delete empty sections)
 
 ```markdown
 # <Project name>
@@ -118,4 +127,4 @@ Do not write anything else. Do not explain the files. Trust the user to read.
 
 ## SESSION.md template
 
-See `references/session-template.md`.
+See `session-template.md` in this directory.

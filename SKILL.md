@@ -1,209 +1,115 @@
 ---
 name: breadcrumbs
-description: |
-    Maintains session continuity for Claude Code. Activate when the user says
-    "continue", "where were we", "let's continue", "what were we working on",
-    "catch me up", "resume", "checkpoint", "save state", "update session",
-    "before clear", "done for today", "let's stop here", "wrapping up",
-    "I'm out", "tomorrow", "let's continue tomorrow", "summarize what we did",
-    or any equivalent in any language (e.g. Hebrew: "המשך", "איפה היינו",
-    "שמור מצב", "סיימנו להיום"). Also activate at session start when the
-    user's first message implies picking up prior work.
+description: >-
+  Saves and restores where work stopped, in a small .claude/SESSION.md that is
+  checked against git. Use when the user wants to pick up earlier work
+  ("where were we", "let's continue", "catch me up"), save state
+  ("checkpoint", "save state", "update session", "before clear"), or stop for
+  the day ("done for today", "wrapping up", "continue tomorrow"), in any
+  language (e.g. Hebrew "איפה היינו", "המשך", "שמור מצב", "סיימנו להיום").
+  Also use after a meaningful commit in a project that has .claude/SESSION.md.
+license: MIT
 ---
 
-# Breadcrumbs Skill
+# Breadcrumbs
 
-Solves session continuity. After `/clear` or a new session, read SESSION.md
-and give a 3-line summary so the user doesn't re-explain context.
+Session continuity in one file. Reading it back takes three lines.
+
+`.claude/SESSION.md` lives at the repository root (or in the current directory
+outside git). Use that path in every agent, so a session started in one can be
+continued in another.
 
 ---
 
-## Starting a session
+## Resuming
 
-When the skill activates at session start (user says "continue", "where were
-we", or similar), do this immediately:
-
-1. Check for `.claude/SESSION.md` in `cwd`.
-2. If found, check the `Updated` date. If older than 30 days, add stale warning
-   (see edge cases).
-3. Read SESSION.md and output **exactly** this format — no preamble, no
-   epilogue:
+1. Get the state. If a `breadcrumbs:` block with SESSION.md and `repo now` is
+   already in your context from the start of this session, use it. Otherwise
+   run `scripts/state.sh` from this skill's directory, with the project as the
+   working directory. If you can't run it, read `.claude/SESSION.md`, then
+   check `git status --short` and the recent `git log` yourself.
+2. **Trust the repo over the file.** If a commit since the save already did
+   what `Next` says, or the work moved to another branch, don't repeat the old
+   plan as if it were current.
+3. Reply in exactly this format, in the user's language, with nothing before
+   or after it:
 
 ```
-📍 Last: <one line from Focus>
-⏸️  Stopped at: <one line from Stopped at>
-➡️  Next: <one line — first item from Next>
+📍 Last: <Focus, one line>
+⏸️  Stopped at: <one line>
+➡️  Next: <first item still to do, one line>
 ```
 
-Match the user's language in the content. Emoji anchors stay as-is.
-**Never more than 3 lines.** Never say "Here's your summary:" or anything
-before or after the 3 lines.
-
-4. If SESSION.md does not exist:
-   - If CLAUDE.md also does not exist and the project looks real (has
-     `package.json`, `pyproject.toml`, `Cargo.toml`, `.git`, or similar):
-     offer full bootstrap (see Bootstrap section).
-   - If CLAUDE.md **already exists**: offer in one line: "No SESSION.md found.
-     Want me to create one? (yes/no)" — if yes, ask 1 question ("What's your
-     current focus?"), then write `.claude/SESSION.md` using
-     `references/session-template.md`. Skip scanning/drafting CLAUDE.md.
-
----
-
-## Update triggers
-
-### Automatic (update without asking — announce only "Updated session." in one line)
-
-- **After every `git commit` or `git push`** that is not trivial — update
-  SESSION.md immediately, without being asked. Do not wait for the user to
-  request it. This is the most important trigger. If you just ran `git commit`
-  or `git push` and the commit message is not "fix typo", "formatting", or
-  similarly trivial, write SESSION.md right now.
-- Completed feature or significant bug fix
-- Architectural decision made (also update CLAUDE.md directly)
-- User signals winding down: "I'm out", "tomorrow", "let's continue tomorrow",
-  "done for today", "let's stop here", "wrapping up"
-
-### Explicit (update immediately, no confirmation needed)
-
-- "update session" / "checkpoint" / "save state"
-- "before clear"
-- "done for today" / "let's stop here" / "wrapping up"
-- "summarize what we did"
-
-### Not triggers (do not update)
-
-- Code edits (happens constantly)
-- Regular questions or explanations
-- Trivial commits ("fix typo", "formatting", single-word messages)
-
----
-
-## SESSION.md structure
-
-Always read the file before updating. Preserve manual additions. Modify only
-the relevant sections — never overwrite the whole file.
-
-```markdown
-# Session
-
-**Updated:** YYYY-MM-DD HH:MM
-
-## Focus
-<1-2 sentences>
-
-## Stopped at
-<File:line or task. One line.>
-
-## Next
-- <Action>
-- <Action>
-
-## Open
-- <Blocker, if any>
-
-## Recent context
-- <Bullet, one line>
-- <Bullet, one line>
-- <Bullet, one line>
-```
-
-**FIFO rule for Recent context:** Maximum 3 bullets, each one line. On every
-update, if already 3 bullets, drop the oldest before adding the new one.
-Never accumulate beyond 3. Never write multi-line bullets.
-
----
-
-## CLAUDE.md updates
-
-Update CLAUDE.md (not SESSION.md) when:
-- An architectural decision is finalized
-- A dependency is added/removed that changes the stack
-- A convention is established that future sessions should know
-
-CLAUDE.md reflects **current state** always. SESSION.md reflects
-**work in progress**. If a migration is in progress, SESSION describes it.
-Once done, update CLAUDE.md and remove the mention from SESSION.
-
-When bootstrap creates CLAUDE.md, target 15-25 lines maximum. Structure:
-
-```markdown
-# <Project name>
-<One sentence: what it does, for whom>
-
-## Stack
-<3-5 bullets, names+versions only>
-
-## Architecture
-<2-4 bullets, only non-obvious patterns>
-
-## Conventions
-<2-4 bullets, only non-default things>
-```
-
-If a section has nothing worth saying, omit it entirely.
-
----
-
-## Bootstrap flow
-
-Activates when: skill triggers in a directory with no `CLAUDE.md` and no
-`.claude/SESSION.md`, but it has markers of a real project.
-
-1. Offer in one line: "This project doesn't have breadcrumbs set up. Want me
-   to scan it and draft CLAUDE.md + SESSION.md? (yes/no)"
-
-2. If yes: load `references/bootstrap.md` for full instructions, then execute
-   the scan, draft, question, show, and write flow described there.
-
-3. If no: do nothing. Continue normally without creating any files.
-
-**Important:** Never read from `examples/`. That directory is documentation
-only. Only read from `references/`.
-
----
-
-## Edge cases
-
-### Stale session (>30 days old)
-
-Append this block after the 3-line summary:
+Add one fourth line only when the file and the repo disagree, or the file is
+more than 30 days old:
 
 ```
-⚠️  SESSION is from <date> (<X> days ago) — may be stale. Want a fresh bootstrap?
+⚠️  <what changed since, e.g. "3 commits since this was saved, webhook tests are already in">
 ```
 
-### User edited SESSION.md manually
+If there is no SESSION.md:
 
-Always read current file before writing. Preserve what's there. Only
-modify/append relevant sections.
-
-### CLAUDE.md already exists with different structure
-
-Respect it. Do not reformat. Bootstrap structure applies only when creating
-from scratch.
-
-### Corrupted or malformed SESSION.md
-
-Be tolerant. Read what you can. Show the user what was understood. Normalize
-on next update. Never delete user content without confirmation.
-
-### CLAUDE.md vs SESSION.md conflict
-
-CLAUDE.md = present state. SESSION.md = work in progress. They describe
-different things and don't conflict by definition.
+- The project already has `CLAUDE.md` or `AGENTS.md`: offer in one line to
+  create SESSION.md. On yes, ask what the current focus is and write it from
+  `references/session-template.md`.
+- It has neither, but looks like a real project (`.git`, `package.json`,
+  `pyproject.toml` or similar): offer in one line to scan it and draft both
+  files. On yes, follow `references/bootstrap.md`.
+- On no: carry on without creating anything.
 
 ---
 
-## Principles
+## Saving
 
-- **No asking which project.** Use `cwd`. Claude Code already auto-loads
-  CLAUDE.md from there.
-- **3-line ceiling.** The opening summary is never more than 3 lines. Ever.
-- **No ceremony.** No "Here's your summary:", no trailing "Let me know if
-  you have questions." Just the 3 lines.
-- **No configuration.** Opinionated by design. Users who want different — fork.
-- **Token budget:** CLAUDE.md ~300-400 tokens, SESSION.md ~300-400 tokens.
-  Total session overhead ~700 tokens. Keep both files lean.
-- **Announce updates quietly.** When auto-updating, say only "Updated session."
-  on one line. Don't explain what changed.
+Save without asking, and say only "Updated session.":
+
+- after a commit that isn't trivial (typo, formatting)
+- when a feature, a significant fix or an architectural decision is done
+- when the user asks to save, is about to clear, or is stopping for the day
+
+Don't save after ordinary edits or questions, and don't create SESSION.md in a
+project that has none unless the user asked to save or agreed to it.
+
+How to save:
+
+1. Read the current file first. The user or another session may have changed
+   it. Edit only the sections that changed and keep manual additions.
+2. Set the first line to the current time, branch and short commit hash:
+   `**Updated:** YYYY-MM-DD HH:MM · <branch> @ <hash>`. The hash is how the
+   next session knows what happened since. Outside git, write only the time.
+3. Keep the sections and limits in `references/session-template.md`. `Recent
+   context` holds at most 3 one-line bullets: drop the oldest to add one.
+4. If `Focus` describes different unfinished work, keep that as one bullet
+   under `Open` instead of losing it.
+5. Point to plans, issues and PRs by path or URL. Don't copy them in.
+6. Never write secrets, tokens or personal data.
+
+Older files have no branch or hash on the `Updated` line, and may be
+malformed. Read what you can and fix the format on the next save. Never delete
+the user's content without asking.
+
+---
+
+## What goes where
+
+| | Holds | Example |
+| - | - | - |
+| `.claude/SESSION.md` | Work in progress | "Stopped at the refund handler" |
+| `AGENTS.md` / `CLAUDE.md` | How the project is now | "Migrations run on deploy" |
+| The agent's own memory | Lessons and user preferences | "Prefers small PRs" |
+
+Don't write the same fact in two of them. When an architectural decision, a
+stack change or a new convention is final, record it in the project's
+instructions file and remove it from SESSION.md.
+
+Use the instructions file the project already has. If `CLAUDE.md` only imports
+`AGENTS.md`, edit `AGENTS.md`. Keep its structure.
+
+---
+
+## Limits
+
+- The summary is three lines, or four with the warning. No intro, no closing
+  offer.
+- SESSION.md stays under about 400 tokens.
+- `examples/` is documentation for people. Don't read it.
